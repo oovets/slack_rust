@@ -142,12 +142,15 @@ impl CommandHandler {
         let pane = &app.panes[app.focused_pane_idx];
         if let Some(channel_id) = &pane.channel_id_str {
             let emoji = &cmd.args[0];
-            let msg_idx = if cmd.args.len() > 1 {
-                cmd.args[1]
-                    .parse::<usize>()
-                    .unwrap_or(pane.msg_data.len().saturating_sub(1))
-            } else {
-                pane.msg_data.len().saturating_sub(1)
+            let msg_idx = match cmd.args.get(1) {
+                Some(arg) => match arg.trim_start_matches('#').parse::<usize>() {
+                    Ok(n) if n >= 1 && n <= pane.msg_data.len() => n - 1, // labels are 1-based
+                    _ => {
+                        app.set_status(&format!("Invalid message number: {}", arg));
+                        return Ok(());
+                    }
+                },
+                None => pane.msg_data.len().saturating_sub(1),
             };
 
             if let Some(msg) = pane.msg_data.get(msg_idx) {
